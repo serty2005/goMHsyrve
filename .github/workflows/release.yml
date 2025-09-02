@@ -7,6 +7,9 @@ on:
     tags:
       - 'v*'
 
+permissions:
+  contents: write
+
 jobs:
   # Шаг 1: Сборка бинарных файлов для разных архитектур
   build:

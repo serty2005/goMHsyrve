@@ -1,4 +1,5 @@
 get-content.ps1
 go_files_dump.txt
+go_files_dump.py
 *.exe
 *.json
