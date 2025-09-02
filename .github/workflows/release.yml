@@ -1,0 +1,77 @@
+name: Build and Release
+
+on:
+  push:
+    # Запускаем workflow только при создании тегов, которые начинаются с 'v'
+    # Например: v1.0, v1.0.1, v1.1.0-beta
+    tags:
+      - 'v*'
+
+jobs:
+  # Шаг 1: Сборка бинарных файлов для разных архитектур
+  build:
+    name: Build for ${{ matrix.goos }}-${{ matrix.goarch }}
+    runs-on: windows-latest
+    strategy:
+      matrix:
+        goos: [windows]
+        goarch: [amd64, 386] # amd64 = x64, 386 = x86
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v4
+        with:
+          go-version: '1.23' # Используем актуальную стабильную версию
+
+      - name: Build application
+        # Создаем бинарные файлы с указанием архитектуры в имени
+        run: go build -o goMH_${{ matrix.goarch }}.exe
+
+      - name: Upload artifact
+        # Загружаем каждый бинарный файл как отдельный артефакт
+        uses: actions/upload-artifact@v4
+        with:
+          name: binary-${{ matrix.goarch }}
+          path: goMH_${{ matrix.goarch }}.exe
+
+  # Шаг 2: Создание релиза после успешной сборки
+  release:
+    name: Create Release
+    runs-on: ubuntu-latest # Для создания релиза можно использовать более дешевый Linux-раннер
+    needs: build # Этот шаг ждет завершения шага 'build'
+
+    steps:
+      # Создаем временную папку для ассетов релиза
+      - name: Create release assets directory
+        run: mkdir release-assets
+
+      # Скачиваем артефакт для x64
+      - name: Download x64 binary
+        uses: actions/download-artifact@v4
+        with:
+          name: binary-amd64
+          path: release-assets
+
+      # Скачиваем артефакт для x86
+      - name: Download x86 binary
+        uses: actions/download-artifact@v4
+        with:
+          name: binary-386
+          path: release-assets
+
+      # Создаем релиз на GitHub и прикрепляем оба файла
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          # Имя релиза будет "Release v1.0.1" (берется из тега)
+          name: Release ${{ github.ref_name }}
+          body: |
+            Syrve Installer for MyHoreca.
+            Version: ${{ github.ref_name }}
+          # Прикрепляем все файлы из папки release-assets
+          files: release-assets/*
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
